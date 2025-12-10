@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>System 6 - Long Multiplication</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #f0f0f0;
+            --text-color: #000;
+            --input-focus-bg: #e3f2fd;
+            --correct-color: #2ecc71;
+            --wrong-color: #e74c3c;
+            --grid-cell-size: 34px; 
+            --border-thickness: 2px;
+            --selected-cell-color: #b3e5fc;
+        }
+
+        body {
+            font-family: 'VT323', monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-image: linear-gradient(45deg, #ccc 25%, transparent 25%), 
+                              linear-gradient(-45deg, #ccc 25%, transparent 25%), 
+                              linear-gradient(45deg, transparent 75%, #ccc 75%), 
+                              linear-gradient(-45deg, transparent 75%, #ccc 75%);
+            background-size: 4px 4px;
+            user-select: none;
+        }
+
+        #game-container {
+            background: white;
+            border: 2px solid #000;
+            box-shadow: 8px 8px 0px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 550px;
+            height: 95vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-sizing: border-box;
+        }
+
+        .title-bar {
+            background: #000;
+            color: #fff;
+            padding: 5px 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.2rem;
+            border-bottom: 2px solid #000;
+            flex-shrink: 0;
+        }
+
+        .title-bar .version { font-size: 0.9rem; color: #ccc; }
+
+        .content-area {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 10px 15px;
+            overflow: hidden;
+        }
+
+        .top-controls {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+            gap: 5px;
+        }
+
+        select.level-select, select.mode-select {
+            font-family: 'VT323', monospace;
+            font-size: 1.1rem;
+            padding: 2px 5px;
+            border: 2px solid #000;
+            background: #eee;
+            cursor: pointer;
+        }
+        
+        button.toggle-btn {
+            font-family: 'VT323', monospace;
+            font-size: 1.1rem;
+            background: #eee;
+            border: 2px solid #000;
+            cursor: pointer;
+            padding: 2px 8px;
+        }
+        
+        button.toggle-btn.active { background: #000; color: #fff; }
+
+        .stats-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 1.4rem;
+            border-bottom: 2px solid #000;
+            padding-bottom: 5px;
+            flex-shrink: 0;
+        }
+
+        .stat-box { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+        .stat-label { font-size: 0.9rem; color: #666; }
+        .error-stat { color: var(--wrong-color); }
+
+        .step-indicators {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+            min-height: 24px;
+        }
+        
+        .step-badge {
+            padding: 2px 6px;
+            background: #eee;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            color: #999;
+        }
+        
+        .step-badge.active {
+            background: #2c3e50;
+            color: #fff;
+            border-color: #000;
+            font-weight: bold;
+            box-shadow: 2px 2px 0 rgba(0,0,0,0.2);
+            transform: translateY(-1px);
+        }
+
+        #feedback-area {
+            height: 40px;
+            width: 100%;
+            text-align: center;
+            font-size: 1.3rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #f4f4f4;
+            border: 1px solid #ccc;
+            margin-bottom: 10px;
+            color: #555;
+            padding: 0 10px;
+            flex-shrink: 0;
+            box-sizing: border-box;
+        }
+        #feedback-area.correct { color: var(--correct-color); font-weight: bold; background: #e8f8f5; border-color: var(--correct-color); }
+        #feedback-area.wrong { color: var(--wrong-color); font-weight: bold; background: #fdedec; border-color: var(--wrong-color); }
+
+        #multiplication-stage-container {
+            flex-grow: 1;
+            overflow: auto;
+            border: 1px solid #eee;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        #multiplication-stage {
+            display: grid;
+            gap: 0; 
+            font-size: 1.8rem;
+            background: #fff;
+            padding: 10px;
+        }
+
+        .cell {
+            width: var(--grid-cell-size);
+            height: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            box-sizing: border-box;
+            cursor: default;
+        }
+
+        .cell.bottom-border { border-bottom: var(--border-thickness) solid black; }
+        .cell.operator { font-weight: bold; }
+        .cell.carry-box {
+            border: 1px dashed #bbb;
+            font-size: 1.2rem;
+            color: #666;
+            height: 25px; /* Shorter cells for carry row */
+            align-self: end; /* Align to bottom of row */
+            margin-bottom: 2px;
+        }
+        .cell.carry-box.active-target {
+            border: 1px solid #2196f3;
+            background-color: var(--input-focus-bg);
+            border-style: solid;
+        }
+
+        .cell.arrow-hint { color: #2980b9; animation: bounce 1s infinite; font-size: 1.4rem; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+        /* TRAINING MODE STYLES */
+        .cell.active-target {
+            background-color: var(--input-focus-bg);
+            box-shadow: inset 0 0 0 2px #2196f3;
+            border: 1px dashed #999; 
+            margin: 1px;
+            width: calc(var(--grid-cell-size) - 2px);
+            height: calc(40px - 2px);
+        }
+        
+        /* Secondary target is for the "next" box (like the result box when typing carry) */
+        .cell.secondary-target {
+            border: 1px dashed #aaa;
+            margin: 1px;
+            width: calc(var(--grid-cell-size) - 2px);
+            height: calc(40px - 2px);
+            background-color: #f9f9f9;
+        }
+
+        /* CHALLENGE MODE STYLES */
+        .cell.challenge-cell {
+            border: 1px solid #ddd;
+            background: #fdfdfd;
+            cursor: pointer;
+            margin: 1px;
+            width: calc(var(--grid-cell-size) - 2px);
+            height: calc(40px - 2px);
+        }
+        .cell.challenge-cell.carry-challenge {
+            height: 25px;
+            margin-bottom: 2px;
+            align-self: end;
+            font-size: 1.2rem;
+        }
+        .cell.challenge-cell.selected {
+            background: var(--selected-cell-color);
+            border: 2px solid #2196f3;
+            font-weight: bold;
+        }
+        .cell.challenge-cell.user-filled {
+            font-weight: bold;
+            color: #000;
+        }
+        .cell.challenge-cell.checked-error {
+            background: #fadbd8;
+            color: var(--wrong-color);
+            border-color: var(--wrong-color);
+        }
+        .cell.challenge-cell.revealed {
+            color: var(--wrong-color);
+            font-weight: bold;
+        }
+        
+        .cell.preview-input { color: #000; font-weight: bold; background-color: #fff; }
+        .cell.preview-input.error { color: var(--wrong-color); background-color: #fadbd8; }
+
+        #keypad {
+            display: none;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+            width: 100%;
+            max-width: 320px;
+            margin: 0 auto 10px auto;
+            flex-shrink: 0;
+        }
+
+        .key {
+            background: #e0e0e0;
+            border: 1px solid #999;
+            border-bottom: 3px solid #777;
+            padding: 10px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            text-align: center;
+            border-radius: 4px;
+        }
+        .key:active { transform: translateY(2px); border-bottom: 1px solid #777; background: #d5d5d5; }
+        .key.action { background: #d4e6f1; border-color: #a9cce3; border-bottom-color: #5499c7; }
+        .key.clear { background: #fadbd8; border-color: #e6b0aa; border-bottom-color: #cd6155; }
+
+        .bottom-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            background: #333;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            font-family: inherit;
+            font-size: 1.1rem;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .btn-check { background: #d35400; }
+        .btn-submit { background: #27ae60; }
+        .btn:disabled { background: #999; cursor: not-allowed; opacity: 0.7; }
+
+        #modal-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.2);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .retro-window {
+            background: #fff;
+            border: 2px solid #000;
+            box-shadow: 10px 10px 0px rgba(0,0,0,0.5);
+            padding: 0;
+            width: 300px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .retro-title {
+            background: #000;
+            color: #fff;
+            padding: 5px 10px;
+            font-size: 1.2rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .retro-content {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        
+        .retro-content h2 { margin: 0 0 10px 0; color: #27ae60; font-size: 2.5rem; }
+        .retro-content p { font-size: 1.5rem; margin: 0 0 20px 0; }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="title-bar">
+            <span>System 6 Multiplication</span>
+            <span class="version">v8.0</span>
+        </div>
+
+        <div id="modal-overlay">
+            <div class="retro-window">
+                <div class="retro-title">
+                    <span>Summary</span>
+                    <span style="cursor:pointer;" onclick="game.nextProblem()">x</span>
+                </div>
+                <div class="retro-content">
+                    <h2 id="modal-title">DONE!</h2>
+                    <p id="final-score-msg">+10 Points</p>
+                    <button class="btn" style="font-size: 1.2rem; padding: 10px 20px;" onclick="game.nextProblem()">Next Problem ▶</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="content-area">
+            <div class="top-controls">
+                <button id="keypad-toggle" class="toggle-btn" onclick="game.toggleKeypad()">Keypad</button>
+                <select id="mode-select" class="mode-select" onchange="game.changeMode()">
+                    <option value="TRAINING">Training Mode</option>
+                    <option value="CHALLENGE">Challenge Mode</option>
+                </select>
+                <select id="level-select" class="level-select" onchange="game.changeLevel()">
+                    <option value="1">Lvl 1 (2D×1D)</option>
+                    <option value="2">Lvl 2 (3D×1D)</option>
+                    <option value="3">Lvl 3 (2D×2D)</option>
+                    <option value="4">Lvl 4 (3D×2D)</option>
+                </select>
+            </div>
+
+            <div class="stats-header">
+                <div class="stat-box">
+                    <span class="stat-label">PROBLEM</span>
+                    <span id="problem-count">1</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">ERRORS</span>
+                    <span id="error-display" class="error-stat">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">SCORE</span>
+                    <span id="score-display">0</span>
+                </div>
+            </div>
+
+            <div class="step-indicators" id="step-indicators">
+                <div class="step-badge" id="badge-ones">× ONES</div>
+                <div class="step-badge" id="badge-tens">× TENS</div>
+                <div class="step-badge" id="badge-add">+ ADD</div>
+            </div>
+
+            <div id="feedback-area">Loading...</div>
+
+            <div id="multiplication-stage-container">
+                <div id="multiplication-stage"></div>
+            </div>
+
+            <div id="keypad">
+                <div class="key" onclick="game.handleInput('1')">1</div>
+                <div class="key" onclick="game.handleInput('2')">2</div>
+                <div class="key" onclick="game.handleInput('3')">3</div>
+                <div class="key" onclick="game.handleInput('4')">4</div>
+                <div class="key" onclick="game.handleInput('5')">5</div>
+                <div class="key" onclick="game.handleInput('6')">6</div>
+                <div class="key" onclick="game.handleInput('7')">7</div>
+                <div class="key" onclick="game.handleInput('8')">8</div>
+                <div class="key" onclick="game.handleInput('9')">9</div>
+                <div class="key clear" onclick="game.clearInput()">DEL</div>
+                <div class="key" onclick="game.handleInput('0')">0</div>
+                <div class="key action" onclick="game.submitInput()">ENTER</div>
+            </div>
+            
+            <div class="bottom-controls" id="controls-area">
+                <!-- Dynamically populated based on mode -->
+            </div>
+        </div>
+    </div>
+
+<script>
+
+class LongMultiplicationGame {
+    constructor() {
+        this.stage = document.getElementById('multiplication-stage');
+        this.feedback = document.getElementById('feedback-area');
+        this.scoreDisplay = document.getElementById('score-display');
+        this.errorDisplay = document.getElementById('error-display');
+        this.problemCountDisplay = document.getElementById('problem-count');
+        this.levelSelect = document.getElementById('level-select');
+        this.modeSelect = document.getElementById('mode-select');
+        this.finalScoreMsg = document.getElementById('final-score-msg');
+        this.modalTitle = document.getElementById('modal-title');
+        this.keypadElement = document.getElementById('keypad');
+        this.keypadToggleBtn = document.getElementById('keypad-toggle');
+        this.stepIndicators = document.getElementById('step-indicators');
+        this.controlsArea = document.getElementById('controls-area');
+        
+        this.badges = {
+            ones: document.getElementById('badge-ones'),
+            tens: document.getElementById('badge-tens'),
+            add: document.getElementById('badge-add')
+        };
+        
+        this.score = 0;
+        this.problemNumber = 1;
+        this.level = 1;
+        this.errors = 0;
+        this.mode = 'TRAINING'; 
+        
+        this.userInput = ''; 
+        this.challengeGrid = {}; 
+        this.trainingGrid = {}; // Persist correct answers in training
+        this.selectedCell = null;
+        this.keypadVisible = false;
+        this.skipTimer = null;
+        
+        this.init();
+        this.setupKeyboard();
+    }
+
+    init() {
+        this.nextProblem();
+    }
+
+    toggleKeypad() {
+        this.keypadVisible = !this.keypadVisible;
+        if (this.keypadVisible) {
+            this.keypadElement.style.display = 'grid';
+            this.keypadToggleBtn.classList.add('active');
+        } else {
+            this.keypadElement.style.display = 'none';
+            this.keypadToggleBtn.classList.remove('active');
+        }
+    }
+
+    setupKeyboard() {
+        document.addEventListener('keydown', (e) => {
+            if (document.getElementById('modal-overlay').style.display === 'flex') {
+                if (e.key === 'Enter') this.nextProblem();
+                return;
+            }
+            if (e.key >= '0' && e.key <= '9') {
+                this.handleInput(e.key);
+            } else if (e.key === 'Enter') {
+                this.submitInput();
+            } else if (e.key === 'Backspace' || e.key === 'Delete') {
+                this.clearInput();
+            }
+        });
+    }
+
+    changeLevel() {
+        this.level = parseInt(this.levelSelect.value);
+        this.problemNumber = 1;
+        this.score = 0;
+        this.scoreDisplay.textContent = '0';
+        this.nextProblem();
+    }
+
+    changeMode() {
+        this.mode = this.modeSelect.value;
+        this.problemNumber = 1;
+        this.score = 0;
+        this.scoreDisplay.textContent = '0';
+        
+        if (this.mode === 'CHALLENGE') {
+            this.stepIndicators.style.visibility = 'hidden';
+            this.updateFeedback("Fill in the boxes. Don't forget carries!");
+        } else {
+            this.stepIndicators.style.visibility = 'visible';
+        }
+        
+        this.nextProblem();
+    }
+
+    generateProblem() {
+        let topMin, topMax, botMin, botMax;
+        
+        switch(this.level) {
+            case 1: topMin=10; topMax=99; botMin=2; botMax=9; break;
+            case 2: topMin=100; topMax=999; botMin=2; botMax=9; break;
+            case 3: topMin=10; topMax=99; botMin=10; botMax=99; break;
+            case 4: topMin=100; topMax=999; botMin=10; botMax=99; break;
+            default: topMin=10; topMax=99; botMin=2; botMax=9; 
+        }
+
+        const top = Math.floor(Math.random() * (topMax - topMin + 1)) + topMin;
+        const bot = Math.floor(Math.random() * (botMax - botMin + 1)) + botMin;
+
+        return {
+            top: top,
+            bot: bot,
+            topStr: top.toString(),
+            botStr: bot.toString(),
+            answer: top * bot
+        };
+    }
+
+    solveProblemInternal(p) {
+        let solutionGrid = {};
+        const setCell = (r, c, txt, type='') => {
+            if(!solutionGrid[r]) solutionGrid[r] = {};
+            solutionGrid[r][c] = { text: txt.toString(), type: type };
+        };
+
+        const topLen = p.topStr.length;
+        const botLen = p.botStr.length;
+        const maxCols = p.answer.toString().length + 1;
+        
+        let rCarry = 0, rTop = 1, rBot = 2, rLine1 = 3, rPP1 = 4, rPP2 = 5, rLine2 = 6, rSum = 7;
+        
+        if(botLen === 1) {
+             rCarry=0; rTop=1; rBot=2; rLine1=3; rPP1=4; rPP2=-1; rLine2=-1; rSum=-1;
+        }
+
+        for(let i=0; i<topLen; i++) {
+            let digit = p.topStr[topLen - 1 - i];
+            setCell(rTop, maxCols - 1 - i, digit, 'static');
+        }
+
+        for(let i=0; i<botLen; i++) {
+            let digit = p.botStr[botLen - 1 - i];
+            setCell(rBot, maxCols - 1 - i, digit, 'static');
+        }
+        setCell(rBot, maxCols - 1 - topLen - 1, '×', 'operator');
+        
+        for(let c=0; c<maxCols; c++) setCell(rLine1, c, '', 'bottom-border');
+
+        let currentCarry = 0;
+        const botDigit1 = parseInt(p.botStr[botLen-1]);
+        
+        for(let i=0; i<topLen; i++) {
+            const topDigit = parseInt(p.topStr[topLen - 1 - i]);
+            const prod = (topDigit * botDigit1) + currentCarry;
+            currentCarry = Math.floor(prod / 10);
+            
+            if(currentCarry > 0 && i < topLen - 1) {
+                setCell(rCarry, maxCols - 2 - i, currentCarry, 'carry');
+            }
+        }
+
+        const pp1 = p.top * botDigit1;
+        const pp1Str = pp1.toString();
+        for(let i=0; i<pp1Str.length; i++) {
+             setCell(rPP1, maxCols - 1 - i, pp1Str[pp1Str.length - 1 - i], 'pp1');
+        }
+
+        if(botLen > 1) {
+            const pp2 = p.top * parseInt(p.botStr[botLen-2]);
+            const pp2Str = pp2.toString();
+            setCell(rPP2, maxCols - 1, '0', 'pp2-placeholder'); 
+            
+            for(let i=0; i<pp2Str.length; i++) {
+                setCell(rPP2, maxCols - 2 - i, pp2Str[pp2Str.length - 1 - i], 'pp2');
+            }
+            
+            for(let c=0; c<maxCols; c++) setCell(rLine2, c, '', 'bottom-border');
+            setCell(rPP2, maxCols - Math.max(pp1Str.length, pp2Str.length+1) - 1, '+', 'operator');
+
+            const sumStr = p.answer.toString();
+            for(let i=0; i<sumStr.length; i++) {
+                setCell(rSum, maxCols - 1 - i, sumStr[sumStr.length - 1 - i], 'sum');
+            }
+        }
+
+        return { grid: solutionGrid, maxCols: maxCols };
+    }
+
+    nextProblem() {
+        document.getElementById('modal-overlay').style.display = 'none';
+        this.problemData = this.generateProblem();
+        this.problemCountDisplay.textContent = this.problemNumber;
+        this.errors = 0;
+        this.errorDisplay.textContent = this.errors;
+        this.trainingGrid = {}; 
+        this.userInput = '';
+        if(this.skipTimer) clearTimeout(this.skipTimer);
+        
+        const solData = this.solveProblemInternal(this.problemData);
+        this.solutionGrid = solData.grid;
+        this.cols = solData.maxCols;
+        
+        if (this.mode === 'TRAINING') {
+            this.initTrainingMode();
+        } else {
+            this.initChallengeMode();
+        }
+    }
+
+    // ================= TRAINING MODE =================
+    
+    initTrainingMode() {
+        this.controlsArea.innerHTML = `<button class="btn" onclick="game.skipProblem()">Skip Problem</button>`;
+        this.stepIndicators.style.visibility = 'visible';
+        
+        const botLen = this.problemData.botStr.length;
+        
+        this.tState = {
+            phase: 'PP1', // PP1, PP2, ADD
+            colIndex: 0, 
+            carry: 0,
+            botDigitIndex: 0,
+            subState: 'CARRY_CHECK', // CARRY_CHECK, RESULT_ENTRY, FINAL_LEFT, FINAL_RIGHT
+            finalDigits: null
+        };
+        
+        if(botLen === 1) {
+            this.badges.ones.style.display = 'none';
+            this.badges.tens.style.display = 'none';
+            this.badges.add.style.display = 'none';
+        } else {
+            this.badges.ones.style.display = 'block';
+            this.badges.tens.style.display = 'block';
+            this.badges.add.style.display = 'block';
+        }
+
+        this.updateStepInfo();
+        this.userInput = '';
+        this.render();
+    }
+
+    handleTrainingInput(key) {
+        this.userInput = key; 
+        this.processTrainingInput(); // Auto-check for training
+        this.render();
+    }
+
+    processTrainingInput() {
+        if (!this.userInput) return;
+        const val = parseInt(this.userInput);
+        const p = this.problemData;
+        const st = this.tState;
+        
+        let correct = false;
+
+        // --- PHASE 1 & 2: MULTIPLICATION ---
+        if (st.phase === 'PP1' || st.phase === 'PP2') {
+            const botDigit = parseInt(p.botStr[p.botStr.length - 1 - st.botDigitIndex]);
+            
+            // CASE A: Placeholder Zero
+            if (st.phase === 'PP2' && st.colIndex === -1) {
+                if (val === 0) {
+                    correct = true;
+                    this.addToTrainingGrid(5, this.cols - 1, '0', 'pp2-placeholder'); 
+                    st.colIndex = 0;
+                } else { this.showError("Start with a zero placeholder."); return; }
+            }
+            // CASE B: End of Row Logic
+            else if (st.colIndex >= p.topStr.length) {
+                 // Should have been handled by CASE C's spillover logic if double digit
+                 // If we are here, it means we are in single-digit carry state or leftover state
+                 if (st.carry > 0) {
+                     if (val === st.carry) {
+                         correct = true;
+                         // Save answer
+                         const row = st.phase === 'PP1' ? 4 : 5;
+                         this.addToTrainingGrid(row, this.cols - 1 - st.colIndex, val.toString(), st.phase === 'PP1' ? 'pp1' : 'pp2');
+                         this.advancePhase();
+                     } else { this.showError(`Check math. ${st.carry} should go here.`); return; }
+                 } else { 
+                     this.advancePhase();
+                 }
+            }
+            // CASE C: Digit Multiplication
+            else {
+                const topDigit = parseInt(p.topStr[p.topStr.length - 1 - st.colIndex]);
+                const product = (topDigit * botDigit) + st.carry;
+                const digitToType = product % 10;
+                const nextCarry = Math.floor(product / 10);
+                
+                const isLastCol = (st.colIndex === p.topStr.length - 1);
+                
+                // SPILLOVER LOGIC: Last column and result >= 10
+                if (isLastCol && nextCarry > 0) {
+                    // We need to enter TWO digits: nextCarry then digitToType
+                    if (st.subState === 'CARRY_CHECK' || st.subState === 'RESULT_ENTRY') {
+                        // Initialize Spillover Sequence
+                        st.subState = 'FINAL_LEFT'; 
+                        st.finalDigits = { left: nextCarry, right: digitToType };
+                    }
+                    
+                    if (st.subState === 'FINAL_LEFT') {
+                        if (val === st.finalDigits.left) {
+                            correct = true;
+                            const row = st.phase === 'PP1' ? 4 : 5;
+                            // Left digit goes one col further left
+                            // Normal result is at: cols - 1 - colIndex
+                            // So left digit is at: cols - 2 - colIndex
+                            const col = st.phase === 'PP2' ? this.cols - 3 - st.colIndex : this.cols - 2 - st.colIndex;
+                            this.addToTrainingGrid(row, col, val.toString(), st.phase === 'PP1' ? 'pp1' : 'pp2');
+                            st.subState = 'FINAL_RIGHT';
+                            this.userInput = '';
+                            this.render();
+                            return;
+                        } else {
+                            let hint = `${topDigit} × ${botDigit}`;
+                            if (st.carry > 0) hint += ` + ${st.carry}`;
+                            this.showError(`Check math: ${hint} = ${product}.`);
+                            return;
+                        }
+                    } else if (st.subState === 'FINAL_RIGHT') {
+                        if (val === st.finalDigits.right) {
+                            correct = true;
+                            const row = st.phase === 'PP1' ? 4 : 5;
+                            const col = st.phase === 'PP2' ? this.cols - 2 - st.colIndex : this.cols - 1 - st.colIndex;
+                            this.addToTrainingGrid(row, col, val.toString(), st.phase === 'PP1' ? 'pp1' : 'pp2');
+                            // Done with this row
+                            this.advancePhase();
+                        } else {
+                            this.showError(`Check math.`);
+                            return;
+                        }
+                    }
+                } 
+                // STANDARD CARRY LOGIC
+                else if (nextCarry > 0 && st.subState === 'CARRY_CHECK') {
+                    if (val === nextCarry) {
+                        correct = true;
+                        this.addToTrainingGrid(0, this.cols - 2 - st.colIndex, nextCarry.toString(), 'carry');
+                        st.subState = 'RESULT_ENTRY';
+                        this.userInput = ''; 
+                        this.updateFeedback(`Now multiply ${topDigit} × ${botDigit} + ${st.carry}... the ones digit?`, 'correct');
+                        this.render();
+                        return; 
+                    } else {
+                        let hint = `${topDigit} × ${botDigit}`;
+                        if (st.carry > 0) hint += ` + ${st.carry}`;
+                        this.showError(`Check math: ${hint} = ${product}. Carry the ${nextCarry} first.`);
+                        return;
+                    }
+                } 
+                // STANDARD RESULT LOGIC
+                else {
+                    if (val === digitToType) {
+                        correct = true;
+                        const row = st.phase === 'PP1' ? 4 : 5;
+                        const col = st.phase === 'PP2' ? this.cols - 2 - st.colIndex : this.cols - 1 - st.colIndex;
+                        this.addToTrainingGrid(row, col, val.toString(), st.phase === 'PP1' ? 'pp1' : 'pp2');
+
+                        st.carry = nextCarry;
+                        st.colIndex++;
+                        st.subState = 'CARRY_CHECK';
+                        
+                        if (st.colIndex >= p.topStr.length && st.carry === 0) {
+                             this.advancePhase();
+                        }
+                    } else {
+                        let hint = `${topDigit} × ${botDigit}`;
+                        if (st.carry > 0) hint += ` + ${st.carry}`;
+                        this.showError(`Check math: ${hint} = ${product}.`);
+                        return;
+                    }
+                }
+            }
+        }
+        
+        // --- PHASE 3: ADDITION ---
+        else if (st.phase === 'ADD') {
+            const pp1 = p.top * parseInt(p.botStr[p.botStr.length-1]);
+            const pp2 = p.top * parseInt(p.botStr[p.botStr.length-2]) * 10;
+            const pp1Str = pp1.toString();
+            const pp2Str = pp2.toString();
+            
+            const d1 = st.colIndex < pp1Str.length ? parseInt(pp1Str[pp1Str.length - 1 - st.colIndex]) : 0;
+            const d2 = st.colIndex < pp2Str.length ? parseInt(pp2Str[pp2Str.length - 1 - st.colIndex]) : 0;
+            
+            const sum = d1 + d2 + st.carry;
+            const digitToType = sum % 10;
+            const nextCarry = Math.floor(sum / 10);
+            
+            const maxLen = Math.max(pp1Str.length, pp2Str.length);
+            const isLastCol = (st.colIndex >= maxLen - 1); // Approximation for last visible calc step
+
+            // SPILLOVER ADDITION LOGIC
+            if (isLastCol && nextCarry > 0) {
+                 if (st.subState !== 'FINAL_LEFT' && st.subState !== 'FINAL_RIGHT') {
+                        st.subState = 'FINAL_LEFT'; 
+                        st.finalDigits = { left: nextCarry, right: digitToType };
+                 }
+                 
+                 if (st.subState === 'FINAL_LEFT') {
+                     if (val === st.finalDigits.left) {
+                         correct = true;
+                         this.addToTrainingGrid(7, this.cols - 2 - st.colIndex, val.toString(), 'sum');
+                         st.subState = 'FINAL_RIGHT';
+                         this.userInput = '';
+                         this.render();
+                         return;
+                     } else { this.showError(`Check addition.`); return; }
+                 } else if (st.subState === 'FINAL_RIGHT') {
+                     if (val === st.finalDigits.right) {
+                         correct = true;
+                         this.addToTrainingGrid(7, this.cols - 1 - st.colIndex, val.toString(), 'sum');
+                         this.finishProblem();
+                         return;
+                     } else { this.showError(`Check addition.`); return; }
+                 }
+            } 
+            else {
+                if (val === digitToType) {
+                    correct = true;
+                    this.addToTrainingGrid(7, this.cols - 1 - st.colIndex, val.toString(), 'sum');
+                    st.carry = nextCarry;
+                    st.colIndex++;
+                    
+                    if (st.colIndex >= maxLen && st.carry === 0) {
+                        this.finishProblem();
+                        return;
+                    }
+                } else {
+                     let hint = `${d1} + ${d2}`;
+                     if (st.carry > 0) hint += ` + ${st.carry}`;
+                     this.showError(`Check addition: ${hint} = ${sum}.`);
+                     return;
+                }
+            }
+        }
+
+        if (correct) {
+            this.userInput = '';
+            this.updateFeedback('Correct!', 'correct');
+            this.updateStepInfo();
+            this.render();
+        }
+    }
+    
+    advancePhase() {
+        const p = this.problemData;
+        const st = this.tState;
+        
+        if (st.phase === 'PP1' && p.botStr.length > 1) {
+            st.phase = 'PP2'; st.botDigitIndex = 1; st.colIndex = -1; st.carry = 0; st.subState = 'CARRY_CHECK';
+        } else if (p.botStr.length > 1 && st.phase !== 'ADD') {
+            st.phase = 'ADD'; st.colIndex = 0; st.carry = 0; st.subState = 'CARRY_CHECK';
+        } else {
+            this.finishProblem();
+        }
+    }
+
+    addToTrainingGrid(r, c, txt, type) {
+        if(!this.trainingGrid) this.trainingGrid = {};
+        if(!this.trainingGrid[r]) this.trainingGrid[r] = {};
+        this.trainingGrid[r][c] = { text: txt, type: type };
+    }
+    
+    getTrainingTarget() {
+        const st = this.tState;
+        if (!st) return null;
+        
+        const maxCols = this.cols;
+        
+        // CHECK SPILLOVER TARGETS
+        if (st.subState === 'FINAL_LEFT' || st.subState === 'FINAL_RIGHT') {
+            const row = (st.phase === 'PP1') ? 4 : (st.phase === 'PP2' ? 5 : 7);
+            const baseCol = (st.phase === 'PP2') ? maxCols - 2 - st.colIndex : maxCols - 1 - st.colIndex;
+            
+            // Left digit is at baseCol - 1, Right is at baseCol
+            if (st.subState === 'FINAL_LEFT') {
+                // Highlight Left Primary, Right Secondary
+                return { 
+                    type: 'CARRY_FIRST', // Reuse visual style
+                    carryR: row, carryC: baseCol - 1,
+                    resR: row, resC: baseCol
+                };
+            } else {
+                // Highlight Right Primary (Left is filled)
+                return { type: 'RESULT', r: row, c: baseCol };
+            }
+        }
+
+        // Check for CARRY target (Standard middle-row)
+        if ((st.phase === 'PP1') && st.subState === 'CARRY_CHECK') {
+            const p = this.problemData;
+            // Ensure not last col
+            if (st.colIndex < p.topStr.length - 1) {
+                const topDigit = parseInt(p.topStr[p.topStr.length - 1 - st.colIndex]);
+                const botDigit = parseInt(p.botStr[p.botStr.length - 1 - st.botDigitIndex]);
+                const product = (topDigit * botDigit) + st.carry;
+                const nextCarry = Math.floor(product / 10);
+                
+                if (nextCarry > 0) {
+                    return { 
+                        type: 'CARRY_FIRST',
+                        carryR: 0, carryC: maxCols - 2 - st.colIndex,
+                        resR: 4, resC: maxCols - 1 - st.colIndex
+                    };
+                }
+            }
+        }
+
+        let r, c;
+        if (st.phase === 'PP1') {
+            r = 4; c = maxCols - 1 - st.colIndex;
+        } else if (st.phase === 'PP2') {
+            r = 5; 
+            if (st.colIndex === -1) c = maxCols - 1;
+            else c = maxCols - 2 - st.colIndex;
+        } else if (st.phase === 'ADD') {
+            r = 7; c = maxCols - 1 - st.colIndex;
+        }
+        return { type: 'RESULT', r:r, c:c };
+    }
+
+    // ================= CHALLENGE MODE =================
+
+    initChallengeMode() {
+        this.updateFeedback("Fill in the boxes. Don't forget carries!");
+        this.controlsArea.innerHTML = `
+            <button class="btn btn-check" onclick="game.checkWork()">Check Work</button>
+            <button class="btn btn-submit" onclick="game.submitAnswer()">Submit Answer</button>
+            <button class="btn" onclick="game.skipProblem()">Skip</button>
+        `;
+        
+        this.challengeGrid = {}; 
+        this.selectedCell = null;
+        this.render();
+    }
+
+    checkWork() {
+        this.checked = true;
+        this.render();
+        
+        let errorCount = 0;
+        const gridRows = Object.keys(this.solutionGrid).map(Number);
+        const maxRow = Math.max(...gridRows);
+        
+        for(let r=0; r<=maxRow; r++) {
+            if(!this.solutionGrid[r]) continue;
+            for(let c in this.solutionGrid[r]) {
+                const sol = this.solutionGrid[r][c];
+                const isInteractive = /^[0-9]+$/.test(sol.text) && sol.type !== 'static';
+                
+                if(isInteractive) {
+                    const key = `${r},${c}`;
+                    const userVal = this.challengeGrid[key];
+                    if (userVal && userVal !== sol.text) errorCount++;
+                }
+            }
+        }
+        
+        if (errorCount > 0) this.updateFeedback(`${errorCount} errors found.`, 'wrong');
+        else this.updateFeedback("Looks good so far!", 'correct');
+    }
+
+    submitAnswer() {
+        let allCorrect = true;
+        const gridRows = Object.keys(this.solutionGrid).map(Number);
+        const maxRow = Math.max(...gridRows);
+        
+        for(let r=0; r<=maxRow; r++) {
+            if(!this.solutionGrid[r]) continue;
+            for(let c in this.solutionGrid[r]) {
+                const sol = this.solutionGrid[r][c];
+                const isInteractive = /^[0-9]+$/.test(sol.text) && sol.type !== 'static';
+                
+                if(isInteractive) {
+                    const key = `${r},${c}`;
+                    const userVal = this.challengeGrid[key];
+                    if (userVal !== sol.text) allCorrect = false;
+                }
+            }
+        }
+
+        if (allCorrect) {
+            this.modalTitle.textContent = "CORRECT!";
+            this.modalTitle.style.color = "#27ae60";
+            let points = (this.level * 20); 
+            this.score += points;
+            this.finalScoreMsg.textContent = `+${points} Points`;
+            this.scoreDisplay.textContent = this.score;
+            document.getElementById('modal-overlay').style.display = 'flex';
+        } else {
+            this.modalTitle.textContent = "NICE TRY";
+            this.modalTitle.style.color = "#e74c3c";
+            this.finalScoreMsg.textContent = "Here is the solution.";
+            this.revealed = true;
+            this.render();
+            this.controlsArea.innerHTML = `<button class="btn btn-submit" onclick="game.nextProblem()">Next Problem</button>`;
+            this.updateFeedback("Review the solution.", 'wrong');
+        }
+    }
+
+    handleChallengeInput(key) {
+        if (!this.selectedCell || this.revealed) return;
+        const mapKey = `${this.selectedCell.r},${this.selectedCell.c}`;
+        this.challengeGrid[mapKey] = key; 
+        this.checked = false; 
+        this.render();
+    }
+
+    selectCell(r, c) {
+        if (this.revealed) return;
+        this.selectedCell = {r, c};
+        this.render();
+    }
+
+    // ================= SHARED INPUT =================
+
+    handleInput(key) {
+        if (this.mode === 'CHALLENGE') this.handleChallengeInput(key);
+        else this.handleTrainingInput(key);
+    }
+
+    clearInput() {
+        if (this.mode === 'CHALLENGE') {
+            if(this.selectedCell && !this.revealed) {
+                const mapKey = `${this.selectedCell.r},${this.selectedCell.c}`;
+                delete this.challengeGrid[mapKey];
+                this.render();
+            }
+        } else {
+            this.userInput = '';
+            this.render();
+        }
+    }
+
+    submitInput() {
+        if (this.mode === 'TRAINING') this.processTrainingInput();
+    }
+
+    skipProblem() {
+        this.nextProblem();
+        this.updateFeedback("Skipped", 'wrong');
+        
+        if(this.skipTimer) clearTimeout(this.skipTimer);
+        this.skipTimer = setTimeout(() => {
+            if(this.mode === 'TRAINING') this.updateStepInfo();
+            else this.updateFeedback("Fill in the boxes.");
+        }, 1500);
+    }
+
+    finishProblem() {
+        // Show immediate completion feedback
+        this.updateFeedback("Problem Complete!", 'correct');
+        
+        // Wait 2 seconds before showing the summary modal
+        setTimeout(() => {
+            let points = (this.level * 10) - this.errors;
+            if (points < 0) points = 0;
+            this.score += points;
+            this.finalScoreMsg.textContent = `+${points} Points`;
+            this.scoreDisplay.textContent = this.score;
+            this.modalTitle.textContent = "DONE!";
+            this.modalTitle.style.color = "#27ae60";
+            document.getElementById('modal-overlay').style.display = 'flex';
+        }, 2000);
+    }
+
+    showError(msg) {
+        this.errors++;
+        this.errorDisplay.textContent = this.errors;
+        this.updateFeedback(msg, 'wrong');
+        const active = document.querySelector('.active-target');
+        if(active) active.classList.add('preview-input', 'error');
+        setTimeout(() => { this.userInput = ''; this.render(); }, 1200);
+    }
+
+    updateFeedback(msg, type='neutral') {
+        this.feedback.textContent = msg;
+        this.feedback.className = '';
+        if (type === 'correct') this.feedback.classList.add('correct');
+        if (type === 'wrong') this.feedback.classList.add('wrong');
+    }
+
+    updateStepInfo() {
+        Object.values(this.badges).forEach(b => b.classList.remove('active'));
+        
+        const st = this.tState;
+        const p = this.problemData;
+        
+        let badge = 'ones';
+        let hint = "";
+        
+        if (st.phase === 'PP1') {
+            badge = 'ones';
+            if (st.colIndex < p.topStr.length) {
+                const topDigit = p.topStr[p.topStr.length - 1 - st.colIndex];
+                const botDigit = p.botStr[p.botStr.length - 1];
+                hint = `Multiply ${topDigit} × ${botDigit}`;
+                if (st.carry > 0) hint += ` and add ${st.carry}`;
+            } else {
+                hint = "Write the last digit";
+            }
+        } else if (st.phase === 'PP2') {
+            badge = 'tens';
+            if (st.colIndex === -1) hint = "Add placeholder zero";
+            else if (st.colIndex < p.topStr.length) {
+                const topDigit = p.topStr[p.topStr.length - 1 - st.colIndex];
+                const botDigit = p.botStr[p.botStr.length - 2];
+                hint = `Multiply ${topDigit} × ${botDigit}`;
+                if (st.carry > 0) hint += ` and add ${st.carry}`;
+            } else {
+                 hint = "Write the last digit";
+            }
+        } else if (st.phase === 'ADD') {
+            badge = 'add';
+            hint = "Add the columns";
+        }
+        
+        if(this.badges[badge]) this.badges[badge].classList.add('active');
+        this.updateFeedback(hint);
+    }
+
+    // ================= RENDERING =================
+
+    render() {
+        this.stage.innerHTML = '';
+        if (this.mode === 'TRAINING') this.renderTraining();
+        else this.renderChallenge();
+    }
+
+    renderTraining() {
+        const gridRows = Object.keys(this.solutionGrid).map(Number);
+        const maxRow = Math.max(...gridRows);
+        
+        this.stage.style.gridTemplateColumns = `repeat(${this.cols}, var(--grid-cell-size))`;
+        this.stage.style.gridTemplateRows = `repeat(${maxRow + 1}, 40px)`;
+        
+        const target = this.getTrainingTarget();
+        
+        for(let r=0; r<=maxRow; r++) {
+            if(!this.solutionGrid[r]) continue;
+            for(let c in this.solutionGrid[r]) {
+                const currentC = parseInt(c);
+                const sol = this.solutionGrid[r][c];
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                
+                if(sol.type.includes('bottom-border')) cell.classList.add('bottom-border');
+                if(sol.type.includes('operator')) cell.classList.add('operator');
+                if(sol.type.includes('carry')) cell.classList.add('carry-box');
+                
+                let show = false;
+                
+                if (sol.type === 'static' || sol.type === 'operator' || sol.type === 'bottom-border') show = true;
+                
+                if (this.trainingGrid && this.trainingGrid[r] && this.trainingGrid[r][c]) {
+                    show = true;
+                    cell.textContent = this.trainingGrid[r][c].text;
+                } else if (show) {
+                    cell.textContent = sol.text;
+                }
+
+                if (target) {
+                    if (target.type === 'CARRY_FIRST') {
+                        if (r === target.carryR && currentC === target.carryC) show = true;
+                        if (r === target.resR && currentC === target.resC) show = true;
+                    } else {
+                        if (r === target.r && currentC === target.c) show = true;
+                    }
+                }
+                
+                if (show) this.stage.appendChild(cell);
+                else this.stage.appendChild(cell);
+                
+                cell.style.gridRow = parseInt(r) + 1;
+                cell.style.gridColumn = currentC + 1;
+                
+                if (target) {
+                    if (target.type === 'CARRY_FIRST') {
+                        if (r === target.carryR && currentC === target.carryC) {
+                            cell.classList.add('active-target');
+                            cell.classList.add('carry-box');
+                            if (this.userInput) {
+                                cell.textContent = this.userInput;
+                                cell.classList.add('preview-input');
+                            }
+                        }
+                        if (r === target.resR && currentC === target.resC) {
+                             cell.classList.add('secondary-target');
+                        }
+                    } else {
+                        if (r === target.r && currentC === target.c) {
+                            cell.classList.add('active-target');
+                            if (r === 0) cell.classList.add('carry-box');
+                            if (this.userInput) {
+                                cell.textContent = this.userInput;
+                                cell.classList.add('preview-input');
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    renderChallenge() {
+        const gridRows = Object.keys(this.solutionGrid).map(Number);
+        const maxRow = Math.max(...gridRows);
+        
+        this.stage.style.gridTemplateColumns = `repeat(${this.cols}, var(--grid-cell-size))`;
+        this.stage.style.gridTemplateRows = `repeat(${maxRow + 1}, 40px)`;
+        
+        for(let r=0; r<=maxRow; r++) {
+            if(!this.solutionGrid[r]) continue;
+            for(let c in this.solutionGrid[r]) {
+                const sol = this.solutionGrid[r][c];
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                
+                if(sol.type.includes('bottom-border')) cell.classList.add('bottom-border');
+                if(sol.type.includes('operator')) cell.classList.add('operator');
+                if(sol.type.includes('carry')) cell.classList.add('carry-challenge');
+                
+                const isInteractive = /^[0-9]+$/.test(sol.text) && sol.type !== 'static';
+                
+                if (!isInteractive) {
+                    cell.textContent = sol.text;
+                } else {
+                    cell.classList.add('challenge-cell');
+                    cell.onclick = () => this.selectCell(r, c);
+                    
+                    const mapKey = `${r},${c}`;
+                    if (this.selectedCell && this.selectedCell.r == r && this.selectedCell.c == c) {
+                        cell.classList.add('selected');
+                    }
+                    
+                    if (this.revealed) {
+                        const userVal = this.challengeGrid[mapKey];
+                        if (userVal === sol.text) {
+                            cell.textContent = userVal;
+                            cell.classList.add('user-filled');
+                        } else {
+                            cell.textContent = sol.text;
+                            cell.classList.add('revealed');
+                        }
+                    } else {
+                        const userVal = this.challengeGrid[mapKey];
+                        if (userVal) {
+                            cell.textContent = userVal;
+                            cell.classList.add('user-filled');
+                            if (this.checked && userVal !== sol.text) cell.classList.add('checked-error');
+                        }
+                    }
+                }
+                
+                cell.style.gridRow = parseInt(r) + 1;
+                cell.style.gridColumn = parseInt(c) + 1;
+                this.stage.appendChild(cell);
+            }
+        }
+    }
+}
+
+const game = new LongMultiplicationGame();
+
+</script>
+</body>
+</html>
