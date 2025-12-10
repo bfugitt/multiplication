@@ -212,6 +212,9 @@
             background-color: var(--input-focus-bg);
             border-style: solid;
         }
+        .cell.carry-box.carry-placeholder {
+            border: 1px dashed #eee; /* Faint border for empty placeholders */
+        }
 
         .cell.arrow-hint { color: #2980b9; animation: bounce 1s infinite; font-size: 1.4rem; }
         @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
@@ -365,7 +368,7 @@
     <div id="game-container">
         <div class="title-bar">
             <span>System 6 Multiplication</span>
-            <span class="version">v9.0</span>
+            <span class="version">v11.0</span>
         </div>
 
         <div id="modal-overlay">
@@ -606,6 +609,14 @@ class LongMultiplicationGame {
         // Draw Line
         for(let c=0; c<maxCols; c++) setCell(rLine1, c, '', 'bottom-border');
 
+        // Initialize Carry Row placeholders for all columns above top number
+        for(let i=0; i<topLen - 1; i++) {
+             let c = maxCols - 2 - i;
+             if (!solutionGrid[rCarry] || !solutionGrid[rCarry][c]) {
+                 setCell(rCarry, c, '', 'carry-placeholder');
+             }
+        }
+
         // PP1 Logic & Carries (Only visualizes carries for the first row for simplicity)
         let currentCarry = 0;
         const botDigit1 = parseInt(p.botStr[botLen-1]);
@@ -652,11 +663,10 @@ class LongMultiplicationGame {
             }
         }
 
-        // Final Summation Lines
+        // ADDITION PHASE
         if(botLen > 1) {
             for(let c=0; c<maxCols; c++) setCell(rLine2, c, '', 'bottom-border');
             
-            // Operator placement depends on widest partial product
             let maxW = pp1Str.length;
             if (botLen >= 2) maxW = Math.max(maxW, pp2Str.length + 1);
             if (botLen === 3) maxW = Math.max(maxW, pp3Str.length + 2);
@@ -665,7 +675,25 @@ class LongMultiplicationGame {
             setCell(operatorRow, maxCols - maxW - 1, '+', 'operator');
 
             const sumStr = p.answer.toString();
+            let addCarry = 0;
+            // Pre-calculate addition carries for challenge/reference
             for(let i=0; i<sumStr.length; i++) {
+                // Calculate column sum to detect carries
+                let colSum = addCarry;
+                // Add digits from each PP
+                const cIdx = i; // 0 = rightmost
+                if (cIdx < pp1Str.length) colSum += parseInt(pp1Str[pp1Str.length - 1 - cIdx]);
+                if (botLen >= 2 && cIdx >= 1 && cIdx - 1 < pp2Str.length) colSum += parseInt(pp2Str[pp2Str.length - (cIdx)]); // shifted by 1
+                if (botLen === 3 && cIdx >= 2 && cIdx - 2 < pp3Str.length) colSum += parseInt(pp3Str[pp3Str.length - (cIdx - 1)]); // shifted by 2
+                
+                let nextAddCarry = Math.floor(colSum / 10);
+                if (nextAddCarry > 0 && i < sumStr.length - 1) {
+                    // Place addition carry in Row 0 (reused)
+                    let targetCol = maxCols - 2 - i;
+                    setCell(rCarry, targetCol, nextAddCarry, 'carry-add');
+                }
+                addCarry = nextAddCarry;
+                
                 setCell(rSum, maxCols - 1 - i, sumStr[sumStr.length - 1 - i], 'sum');
             }
         }
@@ -748,10 +776,6 @@ class LongMultiplicationGame {
             const botDigit = parseInt(p.botStr[p.botStr.length - 1 - st.botDigitIndex]);
             
             // CASE A: Placeholder Zero(s)
-            // PP2 needs 1 zero. PP3 needs 2 zeros.
-            // We handle PP3 zeros sequentially: -2 then -1 then 0.
-            
-            // Logic for PP2 Start (colIndex -1)
             if (st.phase === 'PP2' && st.colIndex === -1) {
                 if (val === 0) {
                     correct = true;
@@ -759,7 +783,7 @@ class LongMultiplicationGame {
                     st.colIndex = 0;
                 } else { this.showError("Start with a zero placeholder."); return; }
             }
-            // Logic for PP3 Start (colIndex -2, then -1)
+            // Logic for PP3 Start
             else if (st.phase === 'PP3' && st.colIndex === -2) {
                 if (val === 0) {
                     correct = true;
@@ -781,10 +805,6 @@ class LongMultiplicationGame {
                      if (val === st.carry) {
                          correct = true;
                          const row = this.getRowForPhase(st.phase);
-                         // PP1 aligned at cols-1. PP2 at cols-2. PP3 at cols-3.
-                         // But index counts from 0.
-                         // So generic formula: cols - 1 - shift - colIndex
-                         // PP1 shift=0, PP2 shift=1, PP3 shift=2
                          const shift = (st.phase === 'PP1') ? 0 : (st.phase === 'PP2' ? 1 : 2);
                          this.addToTrainingGrid(row, this.cols - 1 - shift - st.colIndex, val.toString(), 'pp');
                          this.advancePhase();
@@ -839,14 +859,12 @@ class LongMultiplicationGame {
                         }
                     }
                 } 
-                // STANDARD CARRY LOGIC (PP1 only visualization usually, but logic holds)
+                // STANDARD CARRY LOGIC
                 else if (nextCarry > 0 && st.subState === 'CARRY_CHECK') {
                     if (val === nextCarry) {
                         correct = true;
-                        // Only draw visual carry for PP1
-                        if(st.phase === 'PP1') {
-                            this.addToTrainingGrid(0, this.cols - 2 - st.colIndex, nextCarry.toString(), 'carry');
-                        }
+                        // Always visualize carry if present
+                        this.addToTrainingGrid(0, this.cols - 2 - st.colIndex, nextCarry.toString(), 'carry');
                         
                         st.subState = 'RESULT_ENTRY';
                         this.userInput = ''; 
@@ -887,8 +905,6 @@ class LongMultiplicationGame {
         
         // --- PHASE 3: ADDITION ---
         else if (st.phase === 'ADD') {
-            // Need to sum potentially 3 digits + carry
-            // Extract digits from actual multiplication logic to ensure accuracy
             let sum = st.carry;
             
             // PP1 digit
@@ -914,7 +930,6 @@ class LongMultiplicationGame {
             const nextCarry = Math.floor(sum / 10);
             
             const maxLen = p.answer.toString().length; 
-            // Using answer length is simpler than calculating max(pp1, pp2, pp3)
             const isLastCol = (st.colIndex >= maxLen - 1); 
 
             // SPILLOVER ADDITION LOGIC
@@ -944,6 +959,24 @@ class LongMultiplicationGame {
                      } else { this.showError(`Check addition.`); return; }
                  }
             } 
+            // STANDARD ADDITION CARRY
+            else if (nextCarry > 0 && st.subState === 'CARRY_CHECK' && !isLastCol) {
+                if (val === nextCarry) {
+                    correct = true;
+                    // Add carry to grid (Row 0 reused)
+                    this.addToTrainingGrid(0, this.cols - 2 - st.colIndex, nextCarry.toString(), 'carry-add');
+                    
+                    st.subState = 'RESULT_ENTRY';
+                    this.userInput = '';
+                    this.updateFeedback(`Carry the ${nextCarry}, now type the ones digit.`, 'correct');
+                    this.render();
+                    return;
+                } else {
+                    this.showError(`Column sums to ${sum}. Carry the ${nextCarry} to the next column.`);
+                    return;
+                }
+            }
+            // STANDARD RESULT
             else {
                 if (val === digitToType) {
                     correct = true;
@@ -951,6 +984,7 @@ class LongMultiplicationGame {
                     this.addToTrainingGrid(sumRow, this.cols - 1 - st.colIndex, val.toString(), 'sum');
                     st.carry = nextCarry;
                     st.colIndex++;
+                    st.subState = 'CARRY_CHECK';
                     
                     if (st.colIndex >= maxLen && st.carry === 0) {
                         this.finishProblem();
@@ -981,6 +1015,11 @@ class LongMultiplicationGame {
     advancePhase() {
         const p = this.problemData;
         const st = this.tState;
+        
+        // Clear carries from previous phase
+        if (this.trainingGrid && this.trainingGrid[0]) {
+            this.trainingGrid[0] = {}; // Clear row 0
+        }
         
         if (st.phase === 'PP1' && p.botStr.length >= 2) {
             st.phase = 'PP2'; st.botDigitIndex = 1; st.colIndex = -1; st.carry = 0; st.subState = 'CARRY_CHECK';
@@ -1025,9 +1064,38 @@ class LongMultiplicationGame {
             }
         }
 
-        // Check for CARRY target (Standard middle-row)
-        // PP1 only carry check for visualization
-        if ((st.phase === 'PP1') && st.subState === 'CARRY_CHECK') {
+        // ADDITION CARRY CHECK
+        if (st.phase === 'ADD' && st.subState === 'CARRY_CHECK') {
+            // Recalculate sum to check if carry needed
+            let sum = st.carry;
+            const pp1 = p.top * parseInt(p.botStr[p.botStr.length-1]);
+            const pp1Str = pp1.toString();
+            if (st.colIndex < pp1Str.length) sum += parseInt(pp1Str[pp1Str.length - 1 - st.colIndex]);
+            if (p.botStr.length >= 2) {
+                const pp2 = p.top * parseInt(p.botStr[p.botStr.length-2]) * 10;
+                const pp2Str = pp2.toString();
+                if (st.colIndex < pp2Str.length) sum += parseInt(pp2Str[pp2Str.length - 1 - st.colIndex]);
+            }
+            if (p.botStr.length === 3) {
+                const pp3 = p.top * parseInt(p.botStr[p.botStr.length-3]) * 100;
+                const pp3Str = pp3.toString();
+                if (st.colIndex < pp3Str.length) sum += parseInt(pp3Str[pp3Str.length - 1 - st.colIndex]);
+            }
+            
+            const nextCarry = Math.floor(sum / 10);
+            const maxLen = p.answer.toString().length;
+            
+            if (nextCarry > 0 && st.colIndex < maxLen - 1) {
+                 return { 
+                    type: 'CARRY_FIRST',
+                    carryR: 0, carryC: maxCols - 2 - st.colIndex,
+                    resR: p.botStr.length === 3 ? 8 : 7, resC: maxCols - 1 - st.colIndex
+                };
+            }
+        }
+
+        // MULTIPLICATION CARRY CHECK
+        if ((st.phase === 'PP1' || st.phase === 'PP2' || st.phase === 'PP3') && st.subState === 'CARRY_CHECK') {
             if (st.colIndex < p.topStr.length - 1) {
                 const topDigit = parseInt(p.topStr[p.topStr.length - 1 - st.colIndex]);
                 const botDigit = parseInt(p.botStr[p.botStr.length - 1 - st.botDigitIndex]);
@@ -1038,7 +1106,7 @@ class LongMultiplicationGame {
                     return { 
                         type: 'CARRY_FIRST',
                         carryR: 0, carryC: maxCols - 2 - st.colIndex,
-                        resR: 4, resC: maxCols - 1 - st.colIndex
+                        resR: this.getRowForPhase(st.phase), resC: maxCols - 1 - ((st.phase === 'PP1') ? 0 : (st.phase === 'PP2' ? 1 : 2)) - st.colIndex
                     };
                 }
             }
@@ -1300,6 +1368,7 @@ class LongMultiplicationGame {
                 if(sol.type.includes('bottom-border')) cell.classList.add('bottom-border');
                 if(sol.type.includes('operator')) cell.classList.add('operator');
                 if(sol.type.includes('carry')) cell.classList.add('carry-box');
+                if(sol.type.includes('carry-placeholder')) cell.classList.add('carry-box', 'carry-placeholder');
                 
                 let show = false;
                 
