@@ -119,6 +119,17 @@
         .stat-box { display: flex; flex-direction: column; align-items: center; line-height: 1; }
         .stat-label { font-size: 0.9rem; color: #666; }
         .error-stat { color: var(--wrong-color); }
+        
+        .reset-btn {
+            font-size: 0.8rem;
+            background: #e74c3c;
+            color: white;
+            border: 1px solid #000;
+            cursor: pointer;
+            padding: 0px 4px;
+            margin-left: 5px;
+            font-family: 'VT323', monospace;
+        }
 
         .step-indicators {
             display: flex;
@@ -368,7 +379,7 @@
     <div id="game-container">
         <div class="title-bar">
             <span>System 6 Multiplication</span>
-            <span class="version">v12.0</span>
+            <span class="version">v13.0</span>
         </div>
 
         <div id="modal-overlay">
@@ -411,7 +422,7 @@
                     <span id="error-display" class="error-stat">0</span>
                 </div>
                 <div class="stat-box">
-                    <span class="stat-label">SCORE</span>
+                    <span class="stat-label">SCORE <button class="reset-btn" onclick="game.resetScore()">RESET</button></span>
                     <span id="score-display">0</span>
                 </div>
             </div>
@@ -475,7 +486,11 @@ class LongMultiplicationGame {
             add: document.getElementById('badge-add')
         };
         
-        this.score = 0;
+        // Persistent Score
+        const savedScore = localStorage.getItem('sys6_multiplication_score');
+        this.score = savedScore ? parseInt(savedScore) : 0;
+        this.scoreDisplay.textContent = this.score;
+
         this.problemNumber = 1;
         this.level = 1;
         this.errors = 0;
@@ -494,6 +509,14 @@ class LongMultiplicationGame {
 
     init() {
         this.nextProblem();
+    }
+
+    resetScore() {
+        if(confirm("Reset score to 0?")) {
+            this.score = 0;
+            this.scoreDisplay.textContent = this.score;
+            localStorage.setItem('sys6_multiplication_score', 0);
+        }
     }
 
     toggleKeypad() {
@@ -526,16 +549,12 @@ class LongMultiplicationGame {
     changeLevel() {
         this.level = parseInt(this.levelSelect.value);
         this.problemNumber = 1;
-        this.score = 0;
-        this.scoreDisplay.textContent = '0';
         this.nextProblem();
     }
 
     changeMode() {
         this.mode = this.modeSelect.value;
         this.problemNumber = 1;
-        this.score = 0;
-        this.scoreDisplay.textContent = '0';
         
         if (this.mode === 'CHALLENGE') {
             this.stepIndicators.style.visibility = 'hidden';
@@ -1199,6 +1218,7 @@ class LongMultiplicationGame {
             this.score += points;
             this.finalScoreMsg.textContent = `+${points} Points`;
             this.scoreDisplay.textContent = this.score;
+            localStorage.setItem('sys6_multiplication_score', this.score);
             document.getElementById('modal-overlay').style.display = 'flex';
         } else {
             this.modalTitle.textContent = "NICE TRY";
