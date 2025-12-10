@@ -368,7 +368,7 @@
     <div id="game-container">
         <div class="title-bar">
             <span>System 6 Multiplication</span>
-            <span class="version">v11.0</span>
+            <span class="version">v12.0</span>
         </div>
 
         <div id="modal-overlay">
@@ -688,9 +688,10 @@ class LongMultiplicationGame {
                 
                 let nextAddCarry = Math.floor(colSum / 10);
                 if (nextAddCarry > 0 && i < sumStr.length - 1) {
-                    // Place addition carry in Row 0 (reused)
+                    // Place addition carry in Row 3 (rLine1) just above addition
                     let targetCol = maxCols - 2 - i;
-                    setCell(rCarry, targetCol, nextAddCarry, 'carry-add');
+                    // Preserve bottom-border
+                    setCell(rLine1, targetCol, nextAddCarry, 'carry-add bottom-border');
                 }
                 addCarry = nextAddCarry;
                 
@@ -963,8 +964,8 @@ class LongMultiplicationGame {
             else if (nextCarry > 0 && st.subState === 'CARRY_CHECK' && !isLastCol) {
                 if (val === nextCarry) {
                     correct = true;
-                    // Add carry to grid (Row 0 reused)
-                    this.addToTrainingGrid(0, this.cols - 2 - st.colIndex, nextCarry.toString(), 'carry-add');
+                    // Add carry to grid (Row 3 / rLine1)
+                    this.addToTrainingGrid(3, this.cols - 2 - st.colIndex, nextCarry.toString(), 'carry-add');
                     
                     st.subState = 'RESULT_ENTRY';
                     this.userInput = '';
@@ -1088,7 +1089,7 @@ class LongMultiplicationGame {
             if (nextCarry > 0 && st.colIndex < maxLen - 1) {
                  return { 
                     type: 'CARRY_FIRST',
-                    carryR: 0, carryC: maxCols - 2 - st.colIndex,
+                    carryR: 3, carryC: maxCols - 2 - st.colIndex,
                     resR: p.botStr.length === 3 ? 8 : 7, resC: maxCols - 1 - st.colIndex
                 };
             }
